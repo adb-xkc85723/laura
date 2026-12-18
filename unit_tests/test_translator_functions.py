@@ -120,6 +120,15 @@ class TestExpandSubstitution:
             os.path.abspath("./") + "/x.dat"
         )
 
+    def test_a_key_of_subs_is_a_substitution_too(self):
+        subs = {"data-dir": "/data/", "code": "astra"}
+        assert expand_substitution(None, "$data-dir$gun.hdf5", subs=subs) == (
+            "/data/gun.hdf5"
+        )
+        assert expand_substitution(None, "$code$/gun.hdf5", subs=subs) == (
+            "astra/gun.hdf5"
+        )
+
     @pytest.mark.parametrize("value", ["Data_Files/gun.hdf5", "costs $5", "", 1.5, None])
     def test_a_value_without_a_substitution_is_returned_as_it_is(self, value):
         assert expand_substitution(None, value, "/somewhere") is value

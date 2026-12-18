@@ -513,7 +513,7 @@ def expand_substitution(
                         f"Cannot expand {param!r}: with what is between the '$' "
                         f"worked out it reads {value!r}, and {exc}"
                     ) from None
-            elif s.group(1).isidentifier():
+            elif s.group(1).isidentifier() or s.group(1) in subs:
                 replaced_str = re.sub(regex, s.group(1), param)
             else:
                 raise ValueError(
