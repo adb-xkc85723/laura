@@ -9,6 +9,14 @@ laura.utils package
 Submodules
 ----------
 
+laura.utils.arithmetic module
+-----------------------------
+
+.. automodule:: laura.utils.arithmetic
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 laura.utils.cascading\_access module
 ------------------------------------
 

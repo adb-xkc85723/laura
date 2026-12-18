@@ -14,6 +14,8 @@ from laura.translator.utils.functions import (
     get_field_default,
     introspect_model_defaults,
     path_function,
+    expand_substitution,
+    isevaluable,
     elegant_functional_definitions,
     madx_functional_definitions,
     number_repeated_names,
@@ -92,6 +94,81 @@ class TestPathFunction:
 
     def test_value_returns_abspath(self):
         assert path_function(".") == os.path.abspath(".")
+
+
+class TestExpandSubstitution:
+    """What is written between two ``$`` in a value of a lattice file: the name
+    of a substitution (``$master_lattice$``) or arithmetic on numbers. It is
+    text from a file, and is never evaluated as Python."""
+
+    def test_master_lattice_stands_for_the_top_directory(self, tmp_path):
+        expanded = expand_substitution(
+            None, "$master_lattice$Data_Files/gun.hdf5", str(tmp_path)
+        )
+        assert expanded == f"{tmp_path}/Data_Files/gun.hdf5"
+
+    def test_a_file_that_exists_is_given_as_its_absolute_path(self, tmp_path):
+        (tmp_path / "sub").mkdir()
+        (tmp_path / "sub" / "gun.hdf5").write_text("")
+        expanded = expand_substitution(
+            None, "$master_lattice$sub/../sub/gun.hdf5", str(tmp_path)
+        )
+        assert expanded == f"{tmp_path}/sub/gun.hdf5"
+
+    def test_master_lattice_defaults_to_the_working_directory(self):
+        assert expand_substitution(None, "$master_lattice$x.dat") == (
+            os.path.abspath("./") + "/x.dat"
+        )
+
+    @pytest.mark.parametrize("value", ["Data_Files/gun.hdf5", "costs $5", "", 1.5, None])
+    def test_a_value_without_a_substitution_is_returned_as_it_is(self, value):
+        assert expand_substitution(None, value, "/somewhere") is value
+
+    @pytest.mark.parametrize(
+        "value, expanded",
+        [
+            ("$1+2$", "3"),
+            ("$0.5*3$", "1.5"),
+            ("$2**0.5$", str(2**0.5)),
+            ("$ (1 + 2) / 4 $", "0.75"),
+            ("2*$1+2$", "6"),
+            ("$3$ - $3$", "0"),
+        ],
+    )
+    def test_arithmetic_is_worked_out(self, value, expanded):
+        assert expand_substitution(None, value) == expanded
+
+    def test_a_number_inside_other_text_is_refused(self):
+        with pytest.raises(ValueError, match="file_3.dat"):
+            expand_substitution(None, "file_$1+2$.dat")
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            "$__import__('os').getcwd()$/gun.hdf5",
+            "$os.sep$gun.hdf5",
+            "$math.pi$",
+            "$abs(-1)$",
+            "$'a' * 3$",
+            "$master_lattice + ''$gun.hdf5",
+            "$two words$",
+            "$$gun.hdf5",
+        ],
+    )
+    def test_anything_else_is_refused(self, value):
+        with pytest.raises(ValueError) as exc:
+            expand_substitution(None, value, "/somewhere")
+        assert "$master_lattice$" in str(exc.value) and repr(value) in str(exc.value)
+
+    def test_code_is_refused_without_being_run(self, canary):
+        for value in (f"${canary}$", f"${canary}$gun.hdf5", f"$1$ + {canary}"):
+            with pytest.raises(ValueError):
+                expand_substitution(None, value, "/somewhere")
+
+    def test_isevaluable_is_true_of_arithmetic_only(self, canary):
+        assert isevaluable("1+2") and isevaluable("2**0.5")
+        for text in ("master_lattice", "os", "s", "abs(1)", canary, "", None):
+            assert not isevaluable(text)
 
 
 class TestFieldDefaults:

@@ -23,6 +23,7 @@ from laura.models.simulation import MagnetSimulationElement
 from laura.translator.utils.fields import FieldMap
 from laura.translator.utils.fields.field_parameter import FieldParameter
 from laura.translator.utils.units import UnitValue
+from laura.utils.arithmetic import evaluate
 
 from ..converters import (
     elements_genesis,
@@ -815,13 +816,15 @@ class DipoleTranslator(MultipoleStrengthTranslator):
         A string may either reference the bend angle — any expression containing
         the reserved token ``angle`` (e.g. ``"angle"`` or ``"angle/2"``) — or name
         a functional definition. The resolved bend angle (``KnL(0)``) is used for
-        the former.
+        the former, in arithmetic only (see
+        :func:`laura.utils.arithmetic.evaluate`): the string comes from a
+        lattice file and is not evaluated as Python.
         """
         if not isinstance(value, str):
             return value
         if "angle" in value:
             try:
-                return eval(value, {}, {"angle": self.magnetic.KnL(0)})
+                return evaluate(value, {"angle": self.magnetic.KnL(0)})
             except Exception:
                 warn(
                     f"Could not evaluate edge angle '{value}' for {self.name}; returning 0"

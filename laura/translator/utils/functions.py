@@ -20,6 +20,7 @@ from pydantic.fields import FieldInfo
 
 from laura.models.base_models import IgnoreExtra
 from laura.models.constants import speed_of_light
+from laura.utils.arithmetic import evaluate
 from laura.utils.dict_utils import numpy_scalar_to_python
 from laura.utils.naming import number_repeated_names  # noqa: F401 (re-exported)
 
@@ -468,10 +469,12 @@ def introspect_model_defaults(
 
 
 def isevaluable(s):
+    """Whether ``s`` is arithmetic on numbers, which is all that is evaluated of
+    the text between two ``$`` (see :func:`laura.utils.arithmetic.evaluate`)."""
     try:
-        eval(s)
+        evaluate(s)
         return True
-    except Exception:
+    except ValueError:
         return False
 
 
@@ -484,6 +487,16 @@ def path_function(a):
 def expand_substitution(
     self, param, master_lattice="./", subs=None, elements=None, absolute=False
 ):
+    """
+    Expand what ``param`` holds between two ``$``, if it is a string that does.
+
+    Between the two ``$`` may be the name of a substitution --
+    ``$master_lattice$``, the top directory of the lattice, or a key of
+    ``subs`` -- or arithmetic on numbers (``$0.5*3$``), in which case the whole
+    of ``param`` is then taken as arithmetic and its value returned as a
+    string. ``param`` is text from a lattice file: it is never evaluated as
+    Python, and anything else between the ``$`` is a ``ValueError``.
+    """
     subs = subs or {}
     elements = elements or {}
     if isinstance(param, str):
@@ -492,9 +505,23 @@ def expand_substitution(
         s = re.search(regex, param)
         if s:
             if isevaluable(s.group(1)):
-                replaced_str = str(eval(re.sub(regex, str(eval(s.group(1))), param)))
-            else:
+                value = re.sub(regex, str(evaluate(s.group(1))), param)
+                try:
+                    replaced_str = str(evaluate(value))
+                except ValueError as exc:
+                    raise ValueError(
+                        f"Cannot expand {param!r}: with what is between the '$' "
+                        f"worked out it reads {value!r}, and {exc}"
+                    ) from None
+            elif s.group(1).isidentifier():
                 replaced_str = re.sub(regex, s.group(1), param)
+            else:
+                raise ValueError(
+                    f"Cannot expand {param!r}: between two '$' LAURA takes the name "
+                    "of a substitution ($master_lattice$) or arithmetic on numbers "
+                    f"(+ - * / // % **, parentheses), not {s.group(1)!r}. Nothing "
+                    "else is evaluated."
+                )
             for key in subs:
                 replaced_str = replaced_str.replace(key, subs[key])
             if os.path.exists(replaced_str):

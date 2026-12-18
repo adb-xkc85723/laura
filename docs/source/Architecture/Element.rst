@@ -404,7 +404,10 @@ Dictionary notation works for partial definitions too:
 
    ``simulation.field_definition`` and ``simulation.wakefield_definition`` are **file paths**
    (strings), not field objects. The file is read and converted to the target code's format
-   during translation; see :ref:`translator-fields`.
+   during translation; see :ref:`translator-fields`. In a path, ``$master_lattice$`` stands
+   for the top directory of the lattice. Between two ``$`` a value may also hold arithmetic on
+   numbers (``$0.5*3$``); nothing else is evaluated -- the text comes from a file, and anything
+   but a substitution name or arithmetic there is refused with a ``ValueError``.
 
 Mixed notation also works -- a nested value may be given as a model instance, a dictionary,
 or (for positions and rotations) a plain list:
@@ -1104,7 +1107,8 @@ The attributes that currently accept a functional definition are:
    contains it (``"angle"`` or ``"angle/2"``) is interpreted as an expression
    referencing the bend angle, not as a functional-definition name, and is always
    resolved to a number. A functional edge angle must therefore use a name that
-   does not contain ``angle``.
+   does not contain ``angle``. The expression is arithmetic on ``angle`` and numbers
+   (``+ - * / // % **`` and parentheses); it is not evaluated as Python.
 
 A functional attribute is supplied as a string in place of a number:
 

@@ -1,3 +1,5 @@
+import builtins
+
 import pytest
 
 try:
@@ -18,3 +20,18 @@ def _reset_functionals():
     yield
     set_functional_definitions({}, merge=False)
     set_resolve_functional(False)
+
+
+_CANARY = "_laura_canary"
+
+
+@pytest.fixture
+def canary():
+    """Python source that leaves a mark if anything evaluates it; the test
+    fails afterwards if the mark is there. For text a lattice file supplies,
+    which must never be run as code."""
+    yield f"__import__('builtins').__dict__.__setitem__('{_CANARY}', True)"
+    ran = hasattr(builtins, _CANARY)
+    if ran:
+        delattr(builtins, _CANARY)
+    assert not ran, "text from a lattice file was executed as Python"

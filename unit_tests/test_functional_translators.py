@@ -212,6 +212,22 @@ class TestDipole:
         set_resolve_functional(True)
         assert "e2 = 0.05" in dt.to_elegant()
 
+    @pytest.mark.parametrize(
+        "expression, factor",
+        [("angle", 1), ("angle/2", 0.5), ("-angle/2", -0.5), ("2*angle", 2)],
+    )
+    def test_an_edge_angle_is_arithmetic_on_the_bend_angle(self, expression, factor):
+        dt = self._dipole(k0l=0.1, entrance_edge_angle=expression)
+        assert dt.e1 == pytest.approx(0.1 * factor)
+
+    def test_an_edge_angle_is_never_run_as_python(self, canary):
+        """It is text from a lattice file: anything but arithmetic on ``angle``
+        gives the warning and 0, and is not evaluated."""
+        for expression in (canary + " or angle", f"angle if {canary} else 0"):
+            dt = self._dipole(k0l=0.1, exit_edge_angle=expression)
+            with pytest.warns(UserWarning, match="Could not evaluate edge angle"):
+                assert dt.e2 == 0
+
     def test_fringe_integral_exports_from_the_entrance_face(self):
         combined = self._dipole(k0l=0.1, gap=0.04, edge_field_integral=0.3)
         faces = self._dipole(
