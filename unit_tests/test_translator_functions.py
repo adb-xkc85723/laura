@@ -129,31 +129,27 @@ class TestExpandSubstitution:
             "astra/gun.hdf5"
         )
 
-    @pytest.mark.parametrize("value", ["Data_Files/gun.hdf5", "costs $5", "", 1.5, None])
-    def test_a_value_without_a_substitution_is_returned_as_it_is(self, value):
-        assert expand_substitution(None, value, "/somewhere") is value
+    def test_a_value_without_a_substitution_is_returned_as_it_is(self):
+        for value in ("Data_Files/gun.hdf5", "costs $5", "", 1.5, None):
+            assert expand_substitution(None, value, "/somewhere") is value, value
 
-    @pytest.mark.parametrize(
-        "value, expanded",
-        [
+    def test_arithmetic_is_worked_out(self):
+        for value, expanded in (
             ("$1+2$", "3"),
             ("$0.5*3$", "1.5"),
             ("$2**0.5$", str(2**0.5)),
             ("$ (1 + 2) / 4 $", "0.75"),
             ("2*$1+2$", "6"),
             ("$3$ - $3$", "0"),
-        ],
-    )
-    def test_arithmetic_is_worked_out(self, value, expanded):
-        assert expand_substitution(None, value) == expanded
+        ):
+            assert expand_substitution(None, value) == expanded, value
 
     def test_a_number_inside_other_text_is_refused(self):
         with pytest.raises(ValueError, match="file_3.dat"):
             expand_substitution(None, "file_$1+2$.dat")
 
-    @pytest.mark.parametrize(
-        "value",
-        [
+    def test_anything_else_is_refused(self):
+        for value in (
             "$__import__('os').getcwd()$/gun.hdf5",
             "$os.sep$gun.hdf5",
             "$math.pi$",
@@ -162,12 +158,11 @@ class TestExpandSubstitution:
             "$master_lattice + ''$gun.hdf5",
             "$two words$",
             "$$gun.hdf5",
-        ],
-    )
-    def test_anything_else_is_refused(self, value):
-        with pytest.raises(ValueError) as exc:
-            expand_substitution(None, value, "/somewhere")
-        assert "$master_lattice$" in str(exc.value) and repr(value) in str(exc.value)
+        ):
+            with pytest.raises(ValueError) as exc:
+                expand_substitution(None, value, "/somewhere")
+                pytest.fail(f"took {value!r}")
+            assert "$master_lattice$" in str(exc.value) and repr(value) in str(exc.value), value
 
     def test_code_is_refused_without_being_run(self, canary):
         for value in (f"${canary}$", f"${canary}$gun.hdf5", f"$1$ + {canary}"):

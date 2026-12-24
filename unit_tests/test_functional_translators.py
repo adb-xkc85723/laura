@@ -212,13 +212,10 @@ class TestDipole:
         set_resolve_functional(True)
         assert "e2 = 0.05" in dt.to_elegant()
 
-    @pytest.mark.parametrize(
-        "expression, factor",
-        [("angle", 1), ("angle/2", 0.5), ("-angle/2", -0.5), ("2*angle", 2)],
-    )
-    def test_an_edge_angle_is_arithmetic_on_the_bend_angle(self, expression, factor):
-        dt = self._dipole(k0l=0.1, entrance_edge_angle=expression)
-        assert dt.e1 == pytest.approx(0.1 * factor)
+    def test_an_edge_angle_is_arithmetic_on_the_bend_angle(self):
+        for expression, factor in (("angle", 1), ("angle/2", 0.5), ("-angle/2", -0.5), ("2*angle", 2)):
+            dt = self._dipole(k0l=0.1, entrance_edge_angle=expression)
+            assert dt.e1 == pytest.approx(0.1 * factor), expression
 
     def test_an_edge_angle_is_never_run_as_python(self, canary):
         """It is text from a lattice file: anything but arithmetic on ``angle``
