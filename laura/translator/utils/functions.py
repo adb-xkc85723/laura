@@ -491,11 +491,8 @@ def expand_substitution(
     Expand what ``param`` holds between two ``$``, if it is a string that does.
 
     Between the two ``$`` may be the name of a substitution --
-    ``$master_lattice$``, the top directory of the lattice, or a key of
-    ``subs`` -- or arithmetic on numbers (``$0.5*3$``), in which case the whole
-    of ``param`` is then taken as arithmetic and its value returned as a
-    string. ``param`` is text from a lattice file: it is never evaluated as
-    Python, and anything else between the ``$`` is a ``ValueError``.
+    ``$master_lattice$``, tor arithmetic on numbers (``$0.5*3$``). 
+    ``param`` is text from a lattice file.
     """
     subs = subs or {}
     elements = elements or {}
